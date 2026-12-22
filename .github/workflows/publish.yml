@@ -1,0 +1,27 @@
+name: Publish Foodkin
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Publish stable APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eo pipefail
+          [[ "$TAG" =~ ^v[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]]
+          sha256sum -c Foodkin.apk.sha256
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --print-certs Foodkin.apk | grep -F 'certificate SHA-256 digest: 9757c0e1128f50c8135d950a37dd8712fab4efa0dbabccd50451e818f87678e3'
+          "$tools/aapt" dump badging Foodkin.apk | grep -F "package: name='app.flourink.prototype'" | grep -F "versionName='${TAG#v}'"
+          gh release create "$TAG" Foodkin.apk Foodkin.apk.sha256 --verify-tag --title "Foodkin $TAG" --notes "Android prototype. Install over your existing copy to keep your recipes. Back up your library before updating." --latest
